@@ -35,20 +35,45 @@ android {
     }
 }
 
+//dependencies {
+//    implementation(libs.appcompat)
+//    implementation(libs.material)
+//    implementation(libs.activity)
+//    implementation(libs.constraintlayout)
+//    implementation(libs.camera.core)
+//    testImplementation(libs.junit)
+//    androidTestImplementation(libs.ext.junit)
+//    androidTestImplementation(libs.espresso.core)
+//
+//
+//    implementation("com.google.ar:core:1.37.0")
+//// Google Maps & Location
+//    implementation("com.google.android.gms:play-services-maps:18.1.0")
+//    implementation("com.google.android.gms:play-services-location:21.0.1")
+//// For 3D rendering (Suhani/Shrishty will use this later)
+//    implementation("com.google.ar.sceneform:assets:1.17.1")
+//}
+
 dependencies {
     implementation(libs.appcompat)
     implementation(libs.material)
     implementation(libs.activity)
     implementation(libs.constraintlayout)
+    implementation(libs.camera.core)
+
+    implementation("androidx.camera:camera-camera2:1.4.2")
+    implementation("androidx.camera:camera-lifecycle:1.4.2")
+    implementation("androidx.camera:camera-view:1.4.2")
+    implementation(libs.camera.lifecycle)
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.ext.junit)
     androidTestImplementation(libs.espresso.core)
 
-
     implementation("com.google.ar:core:1.37.0")
-// Google Maps & Location
+
     implementation("com.google.android.gms:play-services-maps:18.1.0")
     implementation("com.google.android.gms:play-services-location:21.0.1")
-// For 3D rendering (Suhani/Shrishty will use this later)
+
     implementation("com.google.ar.sceneform:assets:1.17.1")
 }

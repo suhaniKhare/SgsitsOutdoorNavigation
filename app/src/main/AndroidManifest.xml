@@ -23,6 +23,9 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.SgsitsOutdoorNavigation">
 
+
+        <activity android:name="com.example.sgsitsoutdoornavigation.CameraActivity" />
+
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="AIzaSyDQzQJfQEojA1gHoccQsRMboVFPLY7YxLo" />
