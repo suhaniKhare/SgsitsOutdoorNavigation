@@ -3,6 +3,10 @@ package com.example.sgsitsoutdoornavigation;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.view.View;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
+import android.widget.Spinner;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -14,13 +18,6 @@ import androidx.camera.view.PreviewView;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
-import android.widget.Spinner;
-import android.widget.ArrayAdapter;
-import android.widget.AdapterView;
-import android.view.View;
-
-import java.util.List;
-
 import com.google.android.gms.maps.CameraUpdateFactory;
 import com.google.android.gms.maps.GoogleMap;
 import com.google.android.gms.maps.OnMapReadyCallback;
@@ -28,15 +25,19 @@ import com.google.android.gms.maps.SupportMapFragment;
 import com.google.android.gms.maps.model.LatLng;
 import com.google.common.util.concurrent.ListenableFuture;
 
+import java.util.List;
 import java.util.concurrent.ExecutionException;
 
 public class CameraActivity extends AppCompatActivity implements OnMapReadyCallback {
 
     private Spinner destinationSpinner;
-
-    private static final int REQUEST_CODE = 101;
     private PreviewView previewView;
     private GoogleMap mMap;
+    private static final int REQUEST_CODE = 101;
+
+    // Logic Modules
+    private NavigationController navigationController;
+    private MapRenderer mapRenderer;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -45,8 +46,8 @@ public class CameraActivity extends AppCompatActivity implements OnMapReadyCallb
 
         previewView = findViewById(R.id.previewView);
         destinationSpinner = findViewById(R.id.destinationSpinner);
-        setupDestinationDropdown();
 
+        // Check permissions and start components
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
                 == PackageManager.PERMISSION_GRANTED) {
             startCamera();
@@ -54,14 +55,13 @@ public class CameraActivity extends AppCompatActivity implements OnMapReadyCallb
         } else {
             ActivityCompat.requestPermissions(
                     this,
-                    new String[]{Manifest.permission.CAMERA},
+                    new String[]{Manifest.permission.CAMERA, Manifest.permission.ACCESS_FINE_LOCATION},
                     REQUEST_CODE
             );
         }
     }
 
     private void setupDestinationDropdown() {
-
         List<String> destinations = CampusData.getAllNames();
 
         ArrayAdapter<String> adapter = new ArrayAdapter<>(
@@ -73,19 +73,11 @@ public class CameraActivity extends AppCompatActivity implements OnMapReadyCallb
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         destinationSpinner.setAdapter(adapter);
 
-        // selection handling
         destinationSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-
                 String selected = destinations.get(position);
-                LatLng coords = CampusData.getCoords(selected);
-
-                if (coords != null && mMap != null) {
-                    mMap.animateCamera(
-                            CameraUpdateFactory.newLatLngZoom(coords, 18f)
-                    );
-                }
+                startNavigationLogic(selected);
             }
 
             @Override
@@ -93,6 +85,38 @@ public class CameraActivity extends AppCompatActivity implements OnMapReadyCallb
             }
         });
     }
+
+    private void startNavigationLogic(String destinationName) {
+        LatLng destCoords = CampusData.getCoords(destinationName);
+
+        // Static starting point for testing (SGSITS Main Gate)
+        LatLng startPoint = new LatLng(22.7258, 75.8720);
+
+        if (destCoords != null && navigationController != null) {
+            // Zoom map to the destination
+            mMap.animateCamera(CameraUpdateFactory.newLatLngZoom(destCoords, 18f));
+
+            // Request the path from Suhani's NavigationController
+            navigationController.getWalkingPath(startPoint, destCoords, new NavigationController.PathCallback() {
+                @Override
+                public void onPathFound(List<LatLng> polyline) {
+                    runOnUiThread(() -> {
+                        // Use the MapRenderer to draw the blue line
+                        mapRenderer.drawPath(polyline);
+                        Toast.makeText(CameraActivity.this, "Path found to " + destinationName, Toast.LENGTH_SHORT).show();
+                    });
+                }
+
+                @Override
+                public void onFailure(String error) {
+                    runOnUiThread(() ->
+                            Toast.makeText(CameraActivity.this, "Error: " + error, Toast.LENGTH_SHORT).show()
+                    );
+                }
+            });
+        }
+    }
+
 
     private void startCamera() {
         ListenableFuture<ProcessCameraProvider> cameraProviderFuture =
@@ -112,7 +136,7 @@ public class CameraActivity extends AppCompatActivity implements OnMapReadyCallb
 
             } catch (ExecutionException | InterruptedException e) {
                 e.printStackTrace();
-                Toast.makeText(this, "Camera start failed", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Camera initialization failed", Toast.LENGTH_SHORT).show();
             }
         }, ContextCompat.getMainExecutor(this));
     }
@@ -130,12 +154,21 @@ public class CameraActivity extends AppCompatActivity implements OnMapReadyCallb
     public void onMapReady(@NonNull GoogleMap googleMap) {
         mMap = googleMap;
 
-        LatLng sgsits = new LatLng(22.7196, 75.8577);
+        // Initialize the Brain and Artist
+        mapRenderer = new MapRenderer(mMap);
+
+        // OSRM does not require an API Key
+        navigationController = new NavigationController();
+
+        // Now that map is ready, setup the dropdown
+        setupDestinationDropdown();
+
+        // Initial camera position (SGSITS Indore)
+        LatLng sgsits = new LatLng(22.7258, 75.8720);
         mMap.moveCamera(CameraUpdateFactory.newLatLngZoom(sgsits, 17f));
 
-        mMap.getUiSettings().setZoomControlsEnabled(false);
+        // Map UI Settings
         mMap.getUiSettings().setCompassEnabled(true);
-        mMap.getUiSettings().setMyLocationButtonEnabled(false);
         mMap.getUiSettings().setMapToolbarEnabled(false);
     }
 
@@ -145,12 +178,11 @@ public class CameraActivity extends AppCompatActivity implements OnMapReadyCallb
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
 
         if (requestCode == REQUEST_CODE) {
-            if (grantResults.length > 0 &&
-                    grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 startCamera();
                 initMap();
             } else {
-                Toast.makeText(this, "Camera permission denied", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Permissions are required to run navigation.", Toast.LENGTH_SHORT).show();
             }
         }
     }

@@ -1,68 +1,86 @@
 package com.example.sgsitsoutdoornavigation;
 
-import com.google.maps.DirectionsApi;
-import com.google.maps.GeoApiContext;
-import com.google.maps.model.DirectionsResult;
 import com.google.android.gms.maps.model.LatLng;
-import com.google.maps.model.TravelMode;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
-
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * This class handles the 'Brain' of the navigation.
- * It communicates with Google Directions API to fetch the walking path.
+ * It communicates with the free OSRM public API to fetch the walking path.
  */
 
 public class NavigationController {
 
-    private final GeoApiContext geoApiContext;
-
-    // Constructor requires the API Key to authenticate w   ith Google Cloud
-    public NavigationController(String apiKey) {
-        geoApiContext = new GeoApiContext.Builder()
-                .apiKey(apiKey)
-                .build();
+    // Constructor requires no API key anymore since OSRM is free!
+    public NavigationController() {
     }
 
     /**
      * Interface to send the resulting path back to the MainActivity
      */
-
     public interface PathCallback {
         void onPathFound(List<LatLng> polyline);
         void onFailure(String error);
     }
 
     /**
-     * Fetches the walking route between two points.
-     * @param origin Starting GPS coordinates (Current Location)
-     * @param dest Target GPS coordinates (from CampusData)
+     * Fetches the walking route between two points using OSRM.
+     * 
+     * @param origin   Starting GPS coordinates (Current Location)
+     * @param dest     Target GPS coordinates (from CampusData)
      * @param callback Result handler
      */
-
     public void getWalkingPath(LatLng origin, LatLng dest, PathCallback callback) {
 
         // Network calls must run on a background thread in Android
         new Thread(() -> {
             try {
-                DirectionsResult result = DirectionsApi.newRequest(geoApiContext)
-                        .mode(TravelMode.WALKING) // Specifically set for pedestrians
-                        .origin(new com.google.maps.model.LatLng(origin.latitude, origin.longitude))
-                        .destination(new com.google.maps.model.LatLng(dest.latitude, dest.longitude))
-                        .await();
+                // OSRM requires format: longitude,latitude
+                String urlString = "https://router.project-osrm.org/route/v1/foot/" +
+                        origin.longitude + "," + origin.latitude + ";" +
+                        dest.longitude + "," + dest.latitude + "?overview=full&geometries=polyline";
 
-                if (result.routes != null && result.routes.length > 0) {
-                    // Extract the encoded 'Blue Line' string from Google
-                    String encodedPath = result.routes[0].overviewPolyline.getEncodedPath();
+                URL url = new URL(urlString);
+                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                conn.setRequestMethod("GET");
+                conn.setConnectTimeout(5000);
+                conn.setReadTimeout(5000);
 
-                    // Decode it into a list of Lat/Lng coordinates
-                    List<LatLng> path = decodePolyline(encodedPath);
-                    callback.onPathFound(path);
+                if (conn.getResponseCode() == 200) {
+                    BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+                    StringBuilder resultBuilder = new StringBuilder();
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        resultBuilder.append(line);
+                    }
+                    reader.close();
+
+                    JSONObject jsonResponse = new JSONObject(resultBuilder.toString());
+                    JSONArray routes = jsonResponse.optJSONArray("routes");
+
+                    if (routes != null && routes.length() > 0) {
+                        JSONObject route = routes.getJSONObject(0);
+                        // Extract the encoded 'Blue Line' string from OSRM
+                        String encodedPath = route.getString("geometry");
+
+                        // Decode it into a list of Lat/Lng coordinates
+                        List<LatLng> path = decodePolyline(encodedPath);
+                        callback.onPathFound(path);
+                    } else {
+                        callback.onFailure("No routes found for this path.");
+                    }
                 } else {
-                    callback.onFailure("No routes found for this path.");
+                    callback.onFailure("Failed to fetch path. HTTP Code: " + conn.getResponseCode());
                 }
+
+                conn.disconnect();
             } catch (Exception e) {
                 callback.onFailure("API Error: " + e.getMessage());
             }
@@ -70,10 +88,9 @@ public class NavigationController {
     }
 
     /**
-     * Helper method: Decodes the compressed Google Polyline string
-     * into a List of human-readable LatLng points.
+     * Helper method: Decodes the compressed Polyline string
+     * OSRM geometry uses exactly the same encoding as Google's Polyline format!
      */
-
     private List<LatLng> decodePolyline(String encoded) {
         List<LatLng> poly = new ArrayList<>();
         int index = 0, len = encoded.length();
@@ -103,5 +120,4 @@ public class NavigationController {
         }
         return poly;
     }
-
 }

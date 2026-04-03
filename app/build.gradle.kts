@@ -77,6 +77,5 @@ dependencies {
 
     implementation("com.google.ar.sceneform:assets:1.17.1")
 
-    implementation("com.google.maps:google-maps-services:2.2.0")
-    implementation("org.slf4j:slf4j-simple:1.7.25")
+
 }
