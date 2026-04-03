@@ -28,12 +28,28 @@ import com.google.common.util.concurrent.ListenableFuture;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 
+import android.location.Location;
+import android.os.Looper;
+
+import com.google.android.gms.location.FusedLocationProviderClient;
+import com.google.android.gms.location.LocationCallback;
+import com.google.android.gms.location.LocationRequest;
+import com.google.android.gms.location.LocationResult;
+import com.google.android.gms.location.LocationServices;
+import com.google.android.gms.location.Priority;
+
 public class CameraActivity extends AppCompatActivity implements OnMapReadyCallback {
 
     private Spinner destinationSpinner;
     private PreviewView previewView;
     private GoogleMap mMap;
     private static final int REQUEST_CODE = 101;
+
+
+    // Location Tracking
+    private FusedLocationProviderClient fusedLocationClient;
+    private LocationCallback locationCallback;
+    private LatLng currentLocation = null;
 
     // Logic Modules
     private NavigationController navigationController;
@@ -47,11 +63,14 @@ public class CameraActivity extends AppCompatActivity implements OnMapReadyCallb
         previewView = findViewById(R.id.previewView);
         destinationSpinner = findViewById(R.id.destinationSpinner);
 
+        fusedLocationClient = LocationServices.getFusedLocationProviderClient(this);
+
         // Check permissions and start components
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
                 == PackageManager.PERMISSION_GRANTED) {
             startCamera();
             initMap();
+            startLocationUpdates();
         } else {
             ActivityCompat.requestPermissions(
                     this,
@@ -89,15 +108,17 @@ public class CameraActivity extends AppCompatActivity implements OnMapReadyCallb
     private void startNavigationLogic(String destinationName) {
         LatLng destCoords = CampusData.getCoords(destinationName);
 
-        // Static starting point for testing (SGSITS Main Gate)
-        LatLng startPoint = new LatLng(22.7258, 75.8720);
+        if (currentLocation == null) {
+            Toast.makeText(this, "Waiting for GPS connection...", Toast.LENGTH_SHORT).show();
+            return;
+        }
 
         if (destCoords != null && navigationController != null) {
             // Zoom map to the destination
             mMap.animateCamera(CameraUpdateFactory.newLatLngZoom(destCoords, 18f));
 
             // Request the path from Suhani's NavigationController
-            navigationController.getWalkingPath(startPoint, destCoords, new NavigationController.PathCallback() {
+            navigationController.getWalkingPath(currentLocation, destCoords, new NavigationController.PathCallback() {
                 @Override
                 public void onPathFound(List<LatLng> polyline) {
                     runOnUiThread(() -> {
@@ -117,6 +138,36 @@ public class CameraActivity extends AppCompatActivity implements OnMapReadyCallb
         }
     }
 
+
+    private void startLocationUpdates() {
+        LocationRequest locationRequest = new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 5000)
+                .setMinUpdateIntervalMillis(2000)
+                .build();
+
+        locationCallback = new LocationCallback() {
+            @Override
+            public void onLocationResult(@NonNull LocationResult locationResult) {
+                for (Location location : locationResult.getLocations()) {
+                    currentLocation = new LatLng(location.getLatitude(), location.getLongitude());
+                }
+            }
+        };
+
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+            fusedLocationClient.requestLocationUpdates(locationRequest, locationCallback, Looper.getMainLooper());
+            if (mMap != null) {
+                mMap.setMyLocationEnabled(true);
+            }
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (fusedLocationClient != null && locationCallback != null) {
+            fusedLocationClient.removeLocationUpdates(locationCallback);
+        }
+    }
 
     private void startCamera() {
         ListenableFuture<ProcessCameraProvider> cameraProviderFuture =
@@ -163,9 +214,17 @@ public class CameraActivity extends AppCompatActivity implements OnMapReadyCallb
         // Now that map is ready, setup the dropdown
         setupDestinationDropdown();
 
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+            mMap.setMyLocationEnabled(true);
+        }
+
         // Initial camera position (SGSITS Indore)
-        LatLng sgsits = new LatLng(22.7258, 75.8720);
-        mMap.moveCamera(CameraUpdateFactory.newLatLngZoom(sgsits, 17f));
+        if (currentLocation != null) {
+            mMap.moveCamera(CameraUpdateFactory.newLatLngZoom(currentLocation, 17f));
+        } else {
+            LatLng sgsits = new LatLng(22.7258, 75.8720);
+            mMap.moveCamera(CameraUpdateFactory.newLatLngZoom(sgsits, 17f));
+        }
 
         // Map UI Settings
         mMap.getUiSettings().setCompassEnabled(true);
@@ -181,6 +240,7 @@ public class CameraActivity extends AppCompatActivity implements OnMapReadyCallb
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 startCamera();
                 initMap();
+                startLocationUpdates();
             } else {
                 Toast.makeText(this, "Permissions are required to run navigation.", Toast.LENGTH_SHORT).show();
             }
