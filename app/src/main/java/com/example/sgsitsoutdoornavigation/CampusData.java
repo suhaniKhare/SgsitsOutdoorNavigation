@@ -9,9 +9,10 @@ import java.util.Map;
 
 public class CampusData {
 
-    private static final Map<String, LatLng> sgsitsLocations = new HashMap<>();
+    private static final Map<String, LatLng> sgsitsLocations = new HashMap<>() ;
 
     static {
+        // Suhani, add all your SGSITS points here
         sgsitsLocations.put("Library", new LatLng(22.7258, 75.8720));
         sgsitsLocations.put("ATC Building", new LatLng(22.7245, 75.8715));
         sgsitsLocations.put("Computer Dept", new LatLng(22.7262, 75.8725));
@@ -20,10 +21,22 @@ public class CampusData {
     }
 
     public static LatLng getCoords(String name) {
-        return sgsitsLocations.get(name);
+        return sgsitsLocations.get(name) ;
     }
 
-    public static List<String> getAllNames() {
-        return new ArrayList<>(sgsitsLocations.keySet());
+    // this method gives shrishty a list of names of all the avaialale destination coordinates .
+
+    public static List<String> getAllNames(){
+
+        List<String> result = new ArrayList<>() ;
+
+        for(String name : sgsitsLocations.keySet()) {
+
+            result.add(name) ;
+
+        }
+
+        return result ;
+
     }
 }
