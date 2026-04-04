@@ -13,8 +13,8 @@ public class CampusData {
 
     static {
         // Suhani, add all your SGSITS points here
-        sgsitsLocations.put("Library", new LatLng(22.7258, 75.8720));
-        sgsitsLocations.put("ATC Building", new LatLng(22.7245, 75.8715));
+        sgsitsLocations.put("Library", new LatLng(22.59046, 75.31636));
+        sgsitsLocations.put("ATC Building", new LatLng(22.589823, 75.317039));
         sgsitsLocations.put("Computer Dept", new LatLng(22.7262, 75.8725));
         sgsitsLocations.put("Main Gate", new LatLng(22.7240, 75.8705));
         sgsitsLocations.put("Workshop", new LatLng(22.7250, 75.8730));

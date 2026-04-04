@@ -37,31 +37,60 @@ android {
 
 
 
+//dependencies {
+//    // Standard UI Libraries
+//    implementation(libs.appcompat)
+//    implementation(libs.material)
+//    implementation(libs.activity)
+//    implementation(libs.constraintlayout)
+//
+//    // CameraX (Essential for your previewView)
+//    implementation("androidx.camera:camera-camera2:1.4.2")
+//    implementation("androidx.camera:camera-lifecycle:1.4.2")
+//    implementation("androidx.camera:camera-view:1.4.2")
+//
+//    // ARCore (The Brain)
+//    implementation("com.google.ar:core:1.42.0") // Updated to match Geospatial requirements
+//
+//    // Google Maps & Location (The Map)
+//    implementation("com.google.android.gms:play-services-maps:18.2.0")
+//    implementation("com.google.android.gms:play-services-location:21.2.0")
+//
+//    implementation("com.google.ar:core:1.43.0")
+//
+//    implementation("com.gorisse.thomas.sceneform:sceneform:1.23.0")
+//    implementation("com.gorisse.thomas.sceneform:sceneform-ux:1.23.0")
+//
+//    // Utility for Polyline Decoding (needed for OSRM)
+//    implementation("com.google.maps.android:android-maps-utils:3.8.2")
+//    implementation(libs.core)
+//    implementation(libs.sceneform.ux)
+//    implementation(libs.assets)
+//
+//    // Testing
+//    testImplementation(libs.junit)
+//    androidTestImplementation(libs.ext.junit)
+//    androidTestImplementation(libs.espresso.core)
+//}
+
 dependencies {
-    // Standard UI Libraries
     implementation(libs.appcompat)
     implementation(libs.material)
     implementation(libs.activity)
     implementation(libs.constraintlayout)
 
-    // CameraX (Essential for your previewView)
     implementation("androidx.camera:camera-camera2:1.4.2")
     implementation("androidx.camera:camera-lifecycle:1.4.2")
     implementation("androidx.camera:camera-view:1.4.2")
 
-    // ARCore (The Brain)
-    implementation("com.google.ar:core:1.42.0") // Updated to match Geospatial requirements
+    implementation("com.google.ar:core:1.43.0")
+    implementation("com.gorisse.thomas.sceneform:sceneform:1.23.0")
+    implementation("com.gorisse.thomas.sceneform:ux:1.23.0")
 
-    // Google Maps & Location (The Map)
     implementation("com.google.android.gms:play-services-maps:18.2.0")
     implementation("com.google.android.gms:play-services-location:21.2.0")
-
-
-
-    // Utility for Polyline Decoding (needed for OSRM)
     implementation("com.google.maps.android:android-maps-utils:3.8.2")
 
-    // Testing
     testImplementation(libs.junit)
     androidTestImplementation(libs.ext.junit)
     androidTestImplementation(libs.espresso.core)

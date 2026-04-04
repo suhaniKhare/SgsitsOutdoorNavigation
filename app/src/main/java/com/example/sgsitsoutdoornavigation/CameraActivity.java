@@ -38,12 +38,20 @@ import com.google.android.gms.location.LocationResult;
 import com.google.android.gms.location.LocationServices;
 import com.google.android.gms.location.Priority;
 
+import com.google.ar.sceneform.ux.ArFragment;
+
 public class CameraActivity extends AppCompatActivity implements OnMapReadyCallback {
 
     private Spinner destinationSpinner;
     private PreviewView previewView;
     private GoogleMap mMap;
     private static final int REQUEST_CODE = 101;
+
+    private ArFragment arFragment;
+    private PathArrowRenderer arrowRenderer;
+    private List<LatLng> currentRoutePoints;
+    private List<LatLng> guidePoints;
+    private boolean arrowModelLoaded = false;
 
 
     // Location Tracking
