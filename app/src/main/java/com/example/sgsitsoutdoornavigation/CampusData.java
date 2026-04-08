@@ -13,11 +13,13 @@ public class CampusData {
 
     static {
         // Suhani, add all your SGSITS points here
-        sgsitsLocations.put("Library", new LatLng(22.59046, 75.31636));
-        sgsitsLocations.put("ATC Building", new LatLng(22.589823, 75.317039));
-        sgsitsLocations.put("Computer Dept", new LatLng(22.7262, 75.8725));
-        sgsitsLocations.put("Main Gate", new LatLng(22.7240, 75.8705));
-        sgsitsLocations.put("Workshop", new LatLng(22.7250, 75.8730));
+        sgsitsLocations.put("GOLDEN GATE", new LatLng(22.726196, 75.874192));
+        sgsitsLocations.put("ATC BUILDING", new LatLng(22.726025, 75.873254));
+        sgsitsLocations.put("LT BUILDING", new LatLng(22.725745, 75.873433));
+        sgsitsLocations.put("CAFE 91", new LatLng(22.725681, 75.873546));
+        sgsitsLocations.put("SGSITS ALUMINI ASSOCIATION", new LatLng(22.725681, 75.871986));
+        sgsitsLocations.put("LIBRARY", new LatLng(22.725701, 75.871381));
+
     }
 
     public static LatLng getCoords(String name) {

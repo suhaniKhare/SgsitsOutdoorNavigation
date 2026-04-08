@@ -83,7 +83,7 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.4.2")
     implementation("androidx.camera:camera-view:1.4.2")
 
-    implementation("com.google.ar:core:1.43.0")
+    implementation("com.google.ar:core:1.31.0")
     implementation("com.gorisse.thomas.sceneform:sceneform:1.23.0")
     implementation("com.gorisse.thomas.sceneform:ux:1.23.0")
 

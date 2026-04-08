@@ -1,44 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-<!--<manifest xmlns:android="http://schemas.android.com/apk/res/android"-->
-<!--    xmlns:tools="http://schemas.android.com/tools"-->
-<!--    package="com.example.sgsitsoutdoornavigation">-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.example.sgsitsoutdoornavigation">
 
-    <!-- 1. Permissions for Camera and Location -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- 2. Tell Google Play this app REQUIRES AR features -->
     <uses-feature android:name="android.hardware.camera.ar" android:required="true" />
     <uses-feature android:name="android.hardware.location.gps" android:required="true" />
     <uses-feature android:glEsVersion="0x00030000" android:required="true" />
 
     <application
         android:allowBackup="true"
-        android:dataExtractionRules="@xml/data_extraction_rules"
-        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.SgsitsOutdoorNavigation">
 
-
-        <activity android:name="com.example.sgsitsoutdoornavigation.CameraActivity" />
+        <meta-data
+            android:name="com.google.ar.core"
+            android:value="required" />
 
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="AIzaSyDQzQJfQEojA1gHoccQsRMboVFPLY7YxLo" />
 
-        <!-- 4. This ensures ARCore is installed/updated on the user's phone -->
         <meta-data
-            android:name="com.google.ar.core"
-            android:value="required" />
-
-
-        <activity android:name=".ARNavigationActivity" />
+            android:name="com.google.android.ar.API_KEY"
+            android:value="AIzaSyDQzQJfQEojA1gHoccQsRMboVFPLY7YxLo" />
 
         <activity
             android:name=".MainActivity"
@@ -48,6 +39,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".CameraActivity"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="false" />
+
     </application>
 
 </manifest>
