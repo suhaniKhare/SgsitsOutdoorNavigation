@@ -9,6 +9,7 @@ import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Spinner;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -54,6 +55,7 @@ public class CameraActivity extends AppCompatActivity implements OnMapReadyCallb
     private boolean arrowPlaced = false;
     private boolean destinationSelectionInitialized = false;
     private String pendingDestinationName = null;
+    private TextView diagnosticText;
 
     // Location Tracking
     private FusedLocationProviderClient fusedLocationClient;
@@ -79,6 +81,7 @@ public class CameraActivity extends AppCompatActivity implements OnMapReadyCallb
         setContentView(R.layout.activity_camera);
 
         destinationSpinner = findViewById(R.id.destinationSpinner);
+        diagnosticText = findViewById(R.id.diagnosticText);
         arFragment = (ArFragment) getSupportFragmentManager().findFragmentById(R.id.arFragment);
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this);
 
@@ -160,23 +163,41 @@ public class CameraActivity extends AppCompatActivity implements OnMapReadyCallb
                 config.setGeospatialMode(Config.GeospatialMode.ENABLED));
 
         arFragment.getArSceneView().getScene().addOnUpdateListener(frameTime -> {
-            if (arrowPlaced || !arrowModelLoaded || currentRoutePoints == null || currentLocation == null) {
+            if (arrowPlaced) {
+                return;
+            }
+
+            if (!arrowModelLoaded) {
+                showDiagnosticMessage("Arrow model is still loading");
+                return;
+            }
+
+            if (currentRoutePoints == null) {
+                showDiagnosticMessage("Route not loaded yet");
+                return;
+            }
+
+            if (currentLocation == null) {
+                showDiagnosticMessage("Waiting for GPS location");
                 return;
             }
 
             Frame frame = arFragment.getArSceneView().getArFrame();
             if (frame == null || arFragment.getArSceneView().getSession() == null) {
+                showDiagnosticMessage("AR session is not ready yet");
                 return;
             }
 
             Earth earth = arFragment.getArSceneView().getSession().getEarth();
             if (earth == null || earth.getTrackingState() != TrackingState.TRACKING) {
+                showDiagnosticMessage("Geospatial tracking is not ready");
                 return;
             }
 
             try {
                 renderRouteAnchors(earth);
             } catch (Exception e) {
+                showDiagnosticMessage("Anchor rendering failed: " + e.getMessage());
                 e.printStackTrace();
             }
         });
@@ -197,12 +218,14 @@ public class CameraActivity extends AppCompatActivity implements OnMapReadyCallb
 
         List<LatLng> spacedPoints = ArRouteUtils.getSpacedGuidePoints(currentRoutePoints, GUIDE_POINT_SPACING_METERS);
         if (spacedPoints.size() < 2) {
+            showDiagnosticMessage("Route has too few guide points");
             arrowPlaced = true;
             return;
         }
 
         int renderStartIndex = findRenderStartIndex(currentLocation, spacedPoints);
         if (renderStartIndex < 0 || renderStartIndex >= spacedPoints.size()) {
+            showDiagnosticMessage("Could not find a forward route point");
             arrowPlaced = true;
             return;
         }
@@ -227,6 +250,7 @@ public class CameraActivity extends AppCompatActivity implements OnMapReadyCallb
         }
 
         if (visiblePointIndexes.isEmpty()) {
+            showDiagnosticMessage("No visible arrows in front of you");
             arrowPlaced = true;
             return;
         }
@@ -252,7 +276,26 @@ public class CameraActivity extends AppCompatActivity implements OnMapReadyCallb
             arrowRenderer.addArrow(anchor, rotationAngle);
         }
 
+        clearDiagnosticMessage();
         arrowPlaced = true;
+    }
+
+    private void showDiagnosticMessage(String message) {
+        if (diagnosticText == null) {
+            return;
+        }
+
+        diagnosticText.setText(message);
+        diagnosticText.setVisibility(View.VISIBLE);
+    }
+
+    private void clearDiagnosticMessage() {
+        if (diagnosticText == null) {
+            return;
+        }
+
+        diagnosticText.setText("");
+        diagnosticText.setVisibility(View.GONE);
     }
 
     //findRenderStartIndex() finds the route point from where arrow rendering should begin.
@@ -463,7 +506,7 @@ public class CameraActivity extends AppCompatActivity implements OnMapReadyCallb
     public void onMapReady(@NonNull GoogleMap googleMap) {
         mMap = googleMap;
         mapRenderer = new MapRenderer(mMap);
-        navigationController = new NavigationController();
+        navigationController = new NavigationController(this);
         setupDestinationDropdown();
         if (currentLocation != null) mMap.moveCamera(CameraUpdateFactory.newLatLngZoom(currentLocation, 17f));
     }

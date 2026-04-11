@@ -1,5 +1,8 @@
 package com.example.sgsitsoutdoornavigation;
 
+import android.content.Context;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -12,19 +15,26 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * This class handles the 'Brain' of the navigation.
- * It communicates with the free OSRM public API to fetch the walking path.
+ * It communicates with Google Directions API to fetch the walking path.
  */
 public class NavigationController {
 
-    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private static final String MAPS_API_KEY_METADATA = "com.google.android.geo.API_KEY";
 
-    // Constructor requires no API key anymore since OSRM is free!
-    public NavigationController() {
+    private final Context appContext;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final String apiKey;
+
+    public NavigationController(Context context) {
+        this.appContext = context.getApplicationContext();
+        this.apiKey = loadApiKey();
     }
 
     /**
@@ -36,17 +46,12 @@ public class NavigationController {
     }
 
     /**
-     * Fetches the walking route between two points using OSRM.
+     * Fetches the walking route between two points using Google Directions API.
      *
      * @param origin   Starting GPS coordinates (Current Location)
      * @param dest     Target GPS coordinates (from CampusData)
      * @param callback Result handler
      */
-
-    //getWalkingPath() requests the walking route between the user’s current location and
-    // the selected destination. It usually sends those two points to your routing service,
-    // gets back the path as a list of route coordinates, and then returns that path through the callback so
-    // the map can draw it and the AR system can place arrows on it.
     public void getWalkingPath(LatLng origin, LatLng dest, PathCallback callback) {
         if (callback == null) {
             return;
@@ -57,15 +62,22 @@ public class NavigationController {
             return;
         }
 
-        // Network calls must run on a background thread in Android
+        if (apiKey == null || apiKey.isEmpty()) {
+            postFailure(callback, "Google Maps API key is missing.");
+            return;
+        }
+
         new Thread(() -> {
             HttpURLConnection conn = null;
 
             try {
-                // OSRM requires format: longitude,latitude
-                String urlString = "https://router.project-osrm.org/route/v1/foot/" +
-                        origin.longitude + "," + origin.latitude + ";" +
-                        dest.longitude + "," + dest.latitude + "?overview=full&geometries=polyline";
+                String originParam = origin.latitude + "," + origin.longitude;
+                String destinationParam = dest.latitude + "," + dest.longitude;
+                String urlString = "https://maps.googleapis.com/maps/api/directions/json"
+                        + "?origin=" + URLEncoder.encode(originParam, StandardCharsets.UTF_8.name())
+                        + "&destination=" + URLEncoder.encode(destinationParam, StandardCharsets.UTF_8.name())
+                        + "&mode=walking"
+                        + "&key=" + URLEncoder.encode(apiKey, StandardCharsets.UTF_8.name());
 
                 URL url = new URL(urlString);
                 conn = (HttpURLConnection) url.openConnection();
@@ -73,42 +85,52 @@ public class NavigationController {
                 conn.setConnectTimeout(5000);
                 conn.setReadTimeout(5000);
 
-                if (conn.getResponseCode() == 200) {
-                    BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-                    StringBuilder resultBuilder = new StringBuilder();
-                    String line;
-                    while ((line = reader.readLine()) != null) {
-                        resultBuilder.append(line);
-                    }
-                    reader.close();
-
-                    JSONObject jsonResponse = new JSONObject(resultBuilder.toString());
-                    JSONArray routes = jsonResponse.optJSONArray("routes");
-
-                    if (routes != null && routes.length() > 0) {
-                        JSONObject route = routes.getJSONObject(0);
-                        // Extract the encoded 'Blue Line' string from OSRM
-                        String encodedPath = route.optString("geometry", "");
-
-                        if (encodedPath.isEmpty()) {
-                            postFailure(callback, "Route geometry is empty.");
-                            return;
-                        }
-
-                        // Decode it into a list of Lat/Lng coordinates
-                        List<LatLng> path = decodePolyline(encodedPath);
-                        if (path == null || path.size() < 2) {
-                            postFailure(callback, "Decoded route is invalid.");
-                            return;
-                        }
-
-                        postSuccess(callback, path);
-                    } else {
-                        postFailure(callback, "No routes found for this path.");
-                    }
-                } else {
+                if (conn.getResponseCode() != 200) {
                     postFailure(callback, "Failed to fetch path. HTTP Code: " + conn.getResponseCode());
+                    return;
                 }
+
+                BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+                StringBuilder resultBuilder = new StringBuilder();
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    resultBuilder.append(line);
+                }
+                reader.close();
+
+                JSONObject jsonResponse = new JSONObject(resultBuilder.toString());
+                String status = jsonResponse.optString("status", "");
+                if (!"OK".equals(status)) {
+                    postFailure(callback, "Directions API error: " + status);
+                    return;
+                }
+
+                JSONArray routes = jsonResponse.optJSONArray("routes");
+                if (routes == null || routes.length() == 0) {
+                    postFailure(callback, "No routes found for this path.");
+                    return;
+                }
+
+                JSONObject route = routes.getJSONObject(0);
+                JSONObject overviewPolyline = route.optJSONObject("overview_polyline");
+                if (overviewPolyline == null) {
+                    postFailure(callback, "Route geometry is missing.");
+                    return;
+                }
+
+                String encodedPath = overviewPolyline.optString("points", "");
+                if (encodedPath.isEmpty()) {
+                    postFailure(callback, "Route geometry is empty.");
+                    return;
+                }
+
+                List<LatLng> path = decodePolyline(encodedPath);
+                if (path == null || path.size() < 2) {
+                    postFailure(callback, "Decoded route is invalid.");
+                    return;
+                }
+
+                postSuccess(callback, path);
             } catch (Exception e) {
                 postFailure(callback, "API Error: " + e.getMessage());
             } finally {
@@ -127,10 +149,25 @@ public class NavigationController {
         mainHandler.post(() -> callback.onFailure(error));
     }
 
-    //decodePolyline() converts the encoded route string returned by OSRM into a normal
-    // list of GPS points (LatLng). In simple words, OSRM gives the path in compressed form,
-    // and this method expands it into actual coordinates so the map can draw the route and
-    // AR can place anchors along it.
+    private String loadApiKey() {
+        try {
+            ApplicationInfo appInfo = appContext.getPackageManager().getApplicationInfo(
+                    appContext.getPackageName(),
+                    PackageManager.GET_META_DATA
+            );
+
+            if (appInfo.metaData != null) {
+                return appInfo.metaData.getString(MAPS_API_KEY_METADATA);
+            }
+        } catch (Exception ignored) {
+            return null;
+        }
+
+        return null;
+    }
+
+    //decodePolyline() converts the encoded route string returned by Google Directions API into a normal
+    // list of GPS points (LatLng) so the map can draw the route and AR can place anchors along it.
     private List<LatLng> decodePolyline(String encoded) {
         List<LatLng> poly = new ArrayList<>();
         int index = 0;
